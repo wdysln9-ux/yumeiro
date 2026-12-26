@@ -115,4 +115,25 @@ object PlayerSettings {
     fun setShowBattery(c: Context, v: Boolean) { _showBattery.value = v; put(c, "show_battery", v) }
     fun setReadAheadMb(c: Context, v: Int) { val mb = v.coerceAtLeast(0); _readAheadMb.value = mb; put(c, "read_ahead_mb", mb) }
     fun setResizeMode(c: Context, v: Int) { val m = resizeModeFrom(v); _resizeMode.value = m; put(c, KEY_RESIZE, m) }
+
+    /** Playback speed remembered independently for each online anime title. */
+    private fun animeSpeedPreferenceKey(animeKey: String): String =
+        "anime_speed_" + android.util.Base64.encodeToString(
+            animeKey.toByteArray(Charsets.UTF_8),
+            android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP or android.util.Base64.NO_PADDING,
+        )
+
+    fun speedFor(c: Context, animeKey: String?): Float {
+        if (animeKey.isNullOrBlank()) return VideoPrefs.speed.value
+        val saved = c.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getFloat(animeSpeedPreferenceKey(animeKey), Float.NaN)
+        return saved.takeIf { it.isFinite() && it in 0.25f..4.0f } ?: VideoPrefs.speed.value
+    }
+
+    fun setAnimeSpeed(c: Context, animeKey: String?, speed: Float) {
+        if (animeKey.isNullOrBlank() || !speed.isFinite() || speed !in 0.25f..4.0f) return
+        c.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putFloat(animeSpeedPreferenceKey(animeKey), speed)
+            .apply()
+    }
 }

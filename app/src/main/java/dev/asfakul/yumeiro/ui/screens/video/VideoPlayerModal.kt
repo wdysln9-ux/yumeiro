@@ -340,7 +340,11 @@ private fun VideoPlayerModalContent(
     // Pinch-to-zoom of the picture only (subtitles and controls stay put). Resets per video.
     var videoZoom by remember(video.id) { mutableStateOf(dev.asfakul.yumeiro.player.VideoZoom.State()) }
     var playerAreaSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
-    var currentSpeed by remember { mutableFloatStateOf(dev.asfakul.yumeiro.player.VideoPrefs.speed.value) }
+    val onlineSpeedState by dev.asfakul.yumeiro.online.OnlineSession.state.collectAsState()
+    val animeSpeedKey = onlineSpeedState?.let { "online:${it.api}:${it.detail.url}" }
+    var currentSpeed by remember(video.id, animeSpeedKey) {
+        mutableFloatStateOf(dev.asfakul.yumeiro.player.PlayerSettings.speedFor(context, animeSpeedKey))
+    }
     // P-2X: touch-and-hold 2x (restored on release) and the 1x / 2x quick toggle.
     val holdSpeed = remember { dev.asfakul.yumeiro.player.HoldSpeed() }
     var holdBoost by remember { mutableStateOf(false) }
@@ -505,7 +509,7 @@ private fun VideoPlayerModalContent(
             playWhenReady = autoPlayStart
           } else {
             // Round 13: default speed and default quality from Settings → Quality and audio.
-            dev.asfakul.yumeiro.player.VideoPrefs.speed.value.takeIf { it != 1f }?.let { playbackParameters = PlaybackParameters(it) }
+            currentSpeed.takeIf { it != 1f }?.let { playbackParameters = PlaybackParameters(it) }
             // A4K-3: Anime4K (× iterations) and the picture preset / controls, in the defined order, for this title.
             dev.asfakul.yumeiro.player.PictureLook.setTitle(dev.asfakul.yumeiro.player.PictureLook.titleKey(video.title))
             val fx = dev.asfakul.yumeiro.player.PictureChain.effects(dev.asfakul.yumeiro.player.VideoPrefs.anime4k.value, hdr = false)
@@ -2631,6 +2635,7 @@ private fun VideoPlayerModalContent(
                 val speedLongAction: () -> Unit = {
                         val next = dev.asfakul.yumeiro.player.HoldSpeed.toggle(currentSpeed)
                         currentSpeed = next
+                        dev.asfakul.yumeiro.player.PlayerSettings.setAnimeSpeed(context, animeSpeedKey, next)
                         exoPlayer.playbackParameters = PlaybackParameters(next)
                         haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
                         showToast(tr(R.string.speed_x, "Speed: %1\$sx", next))
@@ -3020,6 +3025,7 @@ private fun VideoPlayerModalContent(
                 currentSpeed = currentSpeed,
                 onSpeedSelect = { speed ->
                     currentSpeed = speed
+                    dev.asfakul.yumeiro.player.PlayerSettings.setAnimeSpeed(context, animeSpeedKey, speed)
                     exoPlayer.playbackParameters = PlaybackParameters(speed)
                     showToast(tr(R.string.speed_x, "Speed: %1\$sx", speed))
                 },
